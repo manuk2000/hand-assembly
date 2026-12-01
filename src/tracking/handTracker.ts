@@ -12,6 +12,7 @@ async function openCamera(): Promise<MediaStream> {
     const name = (err as { name?: string }).name;
     if (name === 'NotAllowedError') throw new Error('camera-denied');
     if (name === 'NotFoundError') throw new Error('no-camera');
+    if (name === 'NotReadableError') throw new Error('camera-busy');
     throw err;
   }
 }

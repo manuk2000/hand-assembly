@@ -30,6 +30,7 @@ function gestureLabel(h: HandSnapshot | undefined): string {
 const ERROR_TEXTS: Record<string, string> = {
   'camera-denied': 'Camera blocked — allow it in the browser, or use the mouse (drag, wheel, E/C)',
   'no-camera': 'No camera found — mouse controls still work',
+  'camera-busy': 'Camera is in use by another tab or app — close it, then reload this page',
 };
 const ERROR_FALLBACK = 'Hand tracking unavailable — mouse controls still work';
 
