@@ -8,7 +8,7 @@ export async function loadModel(
   onProgress?: (ratio: number) => void,
 ): Promise<LoadedModel> {
   const gltf = await new GLTFLoader().loadAsync(url, (e) => {
-    if (onProgress && e.lengthComputable) onProgress(e.loaded / e.total);
+    if (onProgress) onProgress(e.lengthComputable ? e.loaded / e.total : NaN);
   });
   // gltf.animations are intentionally ignored: the rest pose is the assembled home pose.
   flagMultiPrimitiveGroups(gltf.scene, gltf.parser.associations);

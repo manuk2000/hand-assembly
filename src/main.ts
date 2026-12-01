@@ -86,6 +86,7 @@ async function main(): Promise<void> {
     viewer.setModel(null);
     if (current) disposeModel(current);
     current = null;
+    hud.showLoadError(null);
     hud.setProgress({ placed: 0, total: 0 });
     hud.setLoading(0);
     let next: LoadedModel;
@@ -97,7 +98,7 @@ async function main(): Promise<void> {
       console.warn('model load failed', err);
       if (mine === token) {
         hud.setLoading(null);
-        hud.showError(`Could not load ${entry.name}`);
+        hud.showLoadError(`Could not load ${entry.name}`);
       }
       return;
     }
@@ -106,7 +107,6 @@ async function main(): Promise<void> {
       return;
     }
     hud.setLoading(null);
-    hud.showError(null);
     viewer.setModel(next);
     current = next;
     const ex = new Exploder(next, () => controller?.heldPart ?? null);
@@ -135,6 +135,7 @@ async function main(): Promise<void> {
   attachMouseInput(document.getElementById('app') as HTMLCanvasElement, route);
   const gestures = new GestureTracker();
   const preview = createCameraPreview(hud.previewHost);
+  preview.video.addEventListener('loadeddata', () => hud.previewHost.classList.add('live'), { once: true });
   let lastPinching = false;
   startHandTracker(preview.video, (frame) => {
     preview.draw(frame);
@@ -153,9 +154,10 @@ async function main(): Promise<void> {
   }).catch((err: unknown) => {
     console.warn('hand tracking unavailable', err);
     preview.remove();
+    hud.previewHost.classList.remove('live');
     hud.setGesture('—');
     const key = err instanceof Error ? err.message : '';
-    hud.showError(ERROR_TEXTS[key] ?? ERROR_FALLBACK);
+    hud.showCameraError(ERROR_TEXTS[key] ?? ERROR_FALLBACK);
   });
   hud.setModels(models, (entry) => void show(entry));
   if (models.length) void show(models[0]);

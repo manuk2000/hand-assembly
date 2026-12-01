@@ -6,7 +6,8 @@ export interface Hud {
   setLoading(ratio: number | null): void;
   setProgress(p: { placed: number; total: number }): void;
   setGesture(label: string): void;
-  showError(text: string | null): void;
+  showCameraError(text: string | null): void;
+  showLoadError(text: string | null): void;
   /** Bottom-right container; the camera preview elements are appended here. */
   readonly previewHost: HTMLElement;
 }
@@ -27,9 +28,11 @@ export function createHud(root: HTMLElement): Hud {
   const previewHost = el('div', 'hud-preview', hud);
   const loading = el('div', 'hud-loading', hud);
   const fill = el('div', 'hud-loading-fill', loading);
-  const error = el('div', 'hud-error', hud);
+  const cameraError = el('div', 'hud-error hud-error-camera', hud);
+  const loadError = el('div', 'hud-error hud-error-load', hud);
   loading.hidden = true;
-  error.hidden = true;
+  cameraError.hidden = true;
+  loadError.hidden = true;
   progress.textContent = 'Placed 0 / 0';
   gesture.textContent = '—';
 
@@ -59,9 +62,13 @@ export function createHud(root: HTMLElement): Hud {
     setGesture(label) {
       gesture.textContent = label;
     },
-    showError(text) {
-      error.textContent = text ?? '';
-      error.hidden = text === null;
+    showCameraError(text) {
+      cameraError.textContent = text ?? '';
+      cameraError.hidden = text === null;
+    },
+    showLoadError(text) {
+      loadError.textContent = text ?? '';
+      loadError.hidden = text === null;
     },
   };
 }
