@@ -12,24 +12,19 @@ export function buildPivot(scene: THREE.Object3D): { root: THREE.Group; radius: 
 
 const isMesh = (o: THREE.Object3D): o is THREE.Mesh => (o as THREE.Mesh).isMesh === true;
 
-function isMultiPrimitiveGroup(o: THREE.Object3D): boolean {
-  return !isMesh(o) && o.children.length > 0 && o.children.every(isMesh);
-}
-
-// `depth` is 1 for direct children of root. The glTF scene wrapper sits at depth 1 and must
-// never collapse into a single part, so the group rule applies only from depth 2 down.
-function collect(obj: THREE.Object3D, depth: number, out: THREE.Object3D[]): void {
-  if (isMesh(obj) || (depth >= 2 && isMultiPrimitiveGroup(obj))) {
+// A Group is one part only when the loader flagged it as a multi-primitive glTF mesh.
+function collect(obj: THREE.Object3D, out: THREE.Object3D[]): void {
+  if (isMesh(obj) || obj.userData.multiPrimitive === true) {
     out.push(obj);
     return;
   }
-  for (const child of [...obj.children]) collect(child, depth + 1, out);
+  for (const child of [...obj.children]) collect(child, out);
 }
 
 export function extractParts(root: THREE.Group): Part[] {
   root.updateWorldMatrix(true, true);
   const found: THREE.Object3D[] = [];
-  for (const child of [...root.children]) collect(child, 1, found);
+  for (const child of [...root.children]) collect(child, found);
 
   return found.map((obj, index) => {
     root.attach(obj);

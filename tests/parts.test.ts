@@ -32,15 +32,50 @@ describe('extractParts', () => {
     expect(parts[0].object).toBe(outer);
   });
 
-  it('group of only meshes is one part', () => {
+  it('flat group of independent meshes stays separate parts', () => {
     const scene = new THREE.Group();
     const g = new THREE.Group();
-    g.name = 'multi';
+    [-4, 0, 4].forEach((x, i) => {
+      const m = box(`m${i}`);
+      m.position.x = x;
+      g.add(m);
+    });
+    scene.add(g);
+    const parts = extractParts(pivoted(scene));
+    expect(parts).toHaveLength(3);
+    parts.forEach((p) => expect(p.object.parent).not.toBe(g));
+  });
+
+  it('group flagged multiPrimitive is one part', () => {
+    const scene = new THREE.Group();
+    const g = new THREE.Group();
+    g.userData.multiPrimitive = true;
     g.add(box('p1'), box('p2'));
     scene.add(g);
     const parts = extractParts(pivoted(scene));
     expect(parts).toHaveLength(1);
     expect(parts[0].object).toBe(g);
+  });
+
+  it('homeCenter is root-local', () => {
+    const scene = new THREE.Group();
+    const g = new THREE.Group();
+    g.position.set(5, 0, 0);
+    g.rotation.y = Math.PI / 2;
+    const m = box('m');
+    m.position.set(2, 0, 0);
+    g.add(m);
+    const other = box('o');
+    other.position.set(-10, 0, 0);
+    scene.add(g, other);
+    const root = pivoted(scene);
+    root.position.set(100, 0, 0);
+    root.updateWorldMatrix(true, true);
+    const worldCenter = m.getWorldPosition(new THREE.Vector3());
+    const parts = extractParts(root);
+    const part = parts.find((p) => p.name === 'm')!;
+    const expected = root.worldToLocal(worldCenter.clone());
+    expect(part.homeCenter.distanceTo(expected)).toBeLessThan(1e-6);
   });
 
   it('parts become direct children of root and keep world position', () => {
@@ -58,7 +93,7 @@ describe('extractParts', () => {
     const parts = extractParts(root);
     root.updateWorldMatrix(true, true);
     const after = m.getWorldPosition(new THREE.Vector3());
-    expect(parts[0].object).toBe(g);
+    expect(parts[0].object).toBe(m);
     expect(parts[0].object.parent).toBe(root);
     expect(after.distanceTo(before)).toBeLessThan(1e-6);
     expect(parts[0].homePosition.distanceTo(parts[0].object.position)).toBe(0);
@@ -109,5 +144,17 @@ describe('disposeModel', () => {
     expect(geoSpy).toHaveBeenCalled();
     expect(matSpy).toHaveBeenCalled();
     expect(texSpy).toHaveBeenCalled();
+  });
+
+  it('handles material arrays', () => {
+    const m1 = new THREE.MeshBasicMaterial();
+    const m2 = new THREE.MeshBasicMaterial();
+    const s1 = vi.spyOn(m1, 'dispose');
+    const s2 = vi.spyOn(m2, 'dispose');
+    const root = new THREE.Group();
+    root.add(new THREE.Mesh(new THREE.BoxGeometry(), [m1, m2]));
+    disposeModel({ root, parts: extractParts(root), radius: 1 });
+    expect(s1).toHaveBeenCalled();
+    expect(s2).toHaveBeenCalled();
   });
 });
