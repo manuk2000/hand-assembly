@@ -1,0 +1,47 @@
+[
+  {
+    "id": "01-iphone-12",
+    "name": "Iphone 12",
+    "url": "models/01-iphone-12/model-4k.glb"
+  },
+  {
+    "id": "02-electric-guitar",
+    "name": "Electric guitar",
+    "url": "models/02-electric-guitar/model-4k.glb"
+  },
+  {
+    "id": "03-v8-engine",
+    "name": "V8 engine",
+    "url": "models/03-v8-engine/model.glb"
+  },
+  {
+    "id": "04-curta-calculator",
+    "name": "Curta calculator",
+    "url": "models/04-curta-calculator/model-2k.glb"
+  },
+  {
+    "id": "05-human-skull",
+    "name": "Human skull",
+    "url": "models/05-human-skull/model.glb"
+  },
+  {
+    "id": "06-bosch-ve-pump",
+    "name": "Bosch ve pump",
+    "url": "models/06-bosch-ve-pump/model.glb"
+  },
+  {
+    "id": "07-bose-qc35",
+    "name": "Bose qc35",
+    "url": "models/07-bose-qc35/model-2k.glb"
+  },
+  {
+    "id": "08-dji-fpv-drone",
+    "name": "Dji fpv drone",
+    "url": "models/08-dji-fpv-drone/model-4k.glb"
+  },
+  {
+    "id": "09-turbine-gearbox",
+    "name": "Turbine gearbox",
+    "url": "models/09-turbine-gearbox/model-1k.glb"
+  }
+]
