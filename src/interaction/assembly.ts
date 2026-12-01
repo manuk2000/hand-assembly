@@ -23,6 +23,7 @@ export class Assembly {
   }
 
   unplace(part: Part): void {
+    if (!part.placed) return;
     part.placed = false;
     this.emit();
   }

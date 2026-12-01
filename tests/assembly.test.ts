@@ -93,4 +93,14 @@ describe('Assembly', () => {
     a.refresh();
     expect(cb).toHaveBeenCalledTimes(3);
   });
+
+  it('unplace of an unplaced part does not emit', () => {
+    const m = makeModel();
+    const a = new Assembly(m);
+    a.unplace(m.parts[0]);
+    const cb = vi.fn();
+    a.onChange(cb);
+    a.unplace(m.parts[0]);
+    expect(cb).not.toHaveBeenCalled();
+  });
 });
