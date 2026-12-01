@@ -64,7 +64,8 @@ function createCameraPreview(host: HTMLElement): { video: HTMLVideoElement; draw
 
 async function main(): Promise<void> {
   const viewer = createViewer(document.getElementById('app') as HTMLCanvasElement);
-  const models: ModelEntry[] = await (await fetch('/models.json')).json();
+  // Relative URLs so the same build works at / (local) and under /hand-assembly/ (GitHub Pages).
+  const models: ModelEntry[] = await (await fetch('models.json')).json();
 
   const hud = createHud(document.body);
 
@@ -106,7 +107,7 @@ async function main(): Promise<void> {
     hud.setLoading(0);
     let next: LoadedModel;
     try {
-      next = await loadModel(`/${entry.url}`, (r) => {
+      next = await loadModel(entry.url, (r) => {
         if (mine === token) hud.setLoading(r);
       });
     } catch (err) {

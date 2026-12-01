@@ -7,6 +7,7 @@ declare const process: { env: Record<string, string | undefined> };
 const lan = process.env.LAN === '1';
 
 export default defineConfig({
+  base: './',
   plugins: lan ? [basicSsl()] : [],
   server: { host: lan },
   build: { copyPublicDir: false },
