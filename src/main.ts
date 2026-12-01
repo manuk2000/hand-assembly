@@ -64,10 +64,17 @@ function createCameraPreview(host: HTMLElement): { video: HTMLVideoElement; draw
 
 async function main(): Promise<void> {
   const viewer = createViewer(document.getElementById('app') as HTMLCanvasElement);
-  // Relative URLs so the same build works at / (local) and under /hand-assembly/ (GitHub Pages).
-  const models: ModelEntry[] = await (await fetch('models.json')).json();
-
   const hud = createHud(document.body);
+  // Relative URLs so the same build works at / (local) and under /hand-assembly/ (GitHub Pages).
+  let models: ModelEntry[] = [];
+  try {
+    const res = await fetch('models.json');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    models = await res.json();
+  } catch (err) {
+    console.warn('model list failed', err);
+    hud.showLoadError('Could not load the model list (models.json) — run npm run manifest');
+  }
 
   let current: LoadedModel | null = null;
   let exploder: Exploder | null = null;
@@ -76,20 +83,26 @@ async function main(): Promise<void> {
   let hoverHand: Part | null = null;
   let hoverMouse: Part | null = null;
   const raycaster = new THREE.Raycaster();
-  const pickIn = (model: LoadedModel) => (ndc: THREE.Vector2): Part | null => {
-    const byObject = new Map<THREE.Object3D, Part>(model.parts.map((p) => [p.object, p]));
-    raycaster.setFromCamera(ndc, viewer.camera);
-    const hits = raycaster.intersectObjects(
-      model.parts.map((p) => p.object),
-      true,
-    );
-    for (const h of hits) {
-      let o: THREE.Object3D | null = h.object;
-      while (o && o.parent !== model.root) o = o.parent;
-      const part = o ? byObject.get(o) : undefined;
-      if (part) return part;
+  // One picker per model, so the part lookup table is built once, not on every hover/pinch.
+  const pickers = new WeakMap<LoadedModel, (ndc: THREE.Vector2) => Part | null>();
+  const pickIn = (model: LoadedModel) => {
+    let pick = pickers.get(model);
+    if (!pick) {
+      const byObject = new Map<THREE.Object3D, Part>(model.parts.map((p) => [p.object, p]));
+      const objects = model.parts.map((p) => p.object);
+      pick = (ndc) => {
+        raycaster.setFromCamera(ndc, viewer.camera);
+        for (const h of raycaster.intersectObjects(objects, true)) {
+          let o: THREE.Object3D | null = h.object;
+          while (o && o.parent !== model.root) o = o.parent;
+          const part = o ? byObject.get(o) : undefined;
+          if (part) return part;
+        }
+        return null;
+      };
+      pickers.set(model, pick);
     }
-    return null;
+    return pick;
   };
   const show = async (entry: ModelEntry) => {
     const mine = ++token;
@@ -171,9 +184,12 @@ async function main(): Promise<void> {
     const ndc = new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -(((ev.clientY - r.top) / r.height) * 2 - 1));
     hoverMouse = pickIn(current)(ndc);
   });
-  canvas.addEventListener('mouseleave', () => {
-    hoverMouse = null;
-  });
+  // Hover is for aiming only: drop it as soon as a drag (rotate/grab) or zoom starts.
+  for (const type of ['mouseleave', 'mousedown', 'wheel'] as const) {
+    canvas.addEventListener(type, () => {
+      hoverMouse = null;
+    });
+  }
   window.addEventListener('keydown', (ev) => {
     if (ev.ctrlKey || ev.metaKey || ev.altKey || (ev.target as HTMLElement | null)?.tagName === 'SELECT') return;
     if (ev.key.toLowerCase() === 'h') hud.toggleHelp();
@@ -208,6 +224,8 @@ async function main(): Promise<void> {
     hud.setGesture('—');
     const key = err instanceof Error ? err.message : '';
     hud.showCameraError(ERROR_TEXTS[key] ?? ERROR_FALLBACK);
+    // Don't cover the model for the whole session; the mouse fallback keeps working.
+    setTimeout(() => hud.showCameraError(null), 10_000);
   });
   hud.setModels(models, (entry) => void show(entry));
   if (models.length) void show(models[0]);

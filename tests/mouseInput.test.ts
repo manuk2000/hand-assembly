@@ -43,3 +43,13 @@ describe('mouseInput reset key', () => {
     expect(s.emitted.map((e) => e.type)).toEqual(['resetView']);
   });
 });
+
+describe('mouseInput reset key guards', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('R inside the model picker does nothing', () => {
+    const s = setup();
+    s.press({ key: 'r', target: { tagName: 'SELECT' } });
+    s.press({ key: 'r', metaKey: true });
+    expect(s.emitted).toEqual([]);
+  });
+});

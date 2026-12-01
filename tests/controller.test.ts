@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { InteractionController } from '../src/interaction/controller';
 import type { Exploder } from '../src/scene/explode';
 import type { LoadedModel, Part } from '../src/scene/types';
+import { CAMERA_DISTANCE_FACTOR } from '../src/scene/constants';
 
 const pt = (x: number, y: number) => ({ x, y, z: 0 });
 // image point that maps to NDC (0,0)
@@ -26,7 +27,7 @@ function setup(pick: (ndc: THREE.Vector2) => Part | null = () => null) {
   const onRelease = vi.fn();
   const pickPart = vi.fn(pick);
   const c = new InteractionController({ camera, model, exploder, pickPart, onGrab, onRelease });
-  return { c, camera, root, part, exploder, onGrab, onRelease, pickPart };
+  return { c, camera, root, model, part, exploder, onGrab, onRelease, pickPart };
 }
 
 describe('InteractionController', () => {
@@ -219,6 +220,6 @@ describe('InteractionController resetView', () => {
     expect(s.root.rotation.y).toBe(0);
     expect(s.camera.position.x).toBeCloseTo(0);
     expect(s.camera.position.y).toBeCloseTo(0);
-    expect(s.camera.position.z).toBeCloseTo(5 * 2);
+    expect(s.camera.position.z).toBeCloseTo(CAMERA_DISTANCE_FACTOR * s.model.radius);
   });
 });
