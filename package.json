@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:lan": "LAN=1 vite",
     "test": "vitest run",
     "manifest": "node scripts/build-manifest.mjs",
     "share": "vite --mode share"
