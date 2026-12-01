@@ -32,6 +32,9 @@ export function attachMouseInput(canvas: HTMLCanvasElement, emit: (e: GestureEve
     emit({ type: 'zoomBy', factor: ev.deltaY > 0 ? WHEEL_STEP : 1 / WHEEL_STEP });
   };
   const key = (ev: KeyboardEvent) => {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    const tag = (ev.target as { tagName?: string } | null)?.tagName?.toLowerCase();
+    if (tag === 'select' || tag === 'input' || tag === 'textarea') return;
     const k = ev.key.toLowerCase();
     if (k === 'e') emit({ type: 'explode' });
     else if (k === 'c') emit({ type: 'collapse' });

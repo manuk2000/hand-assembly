@@ -19,6 +19,7 @@ export interface InteractionOptions {
   onRelease?: (p: Part) => void;
 }
 
+const MIN_ZOOM_HAND_DIST = 0.02;
 const PITCH_LIMIT = THREE.MathUtils.degToRad(PITCH_LIMIT_DEG);
 
 export class InteractionController {
@@ -76,7 +77,7 @@ export class InteractionController {
       this.slots.get(hand)!.mode = 'zoom';
       other.mode = 'zoom';
       this.startCamDist = this.camDistance();
-      this.startHandDist = this.handDistance();
+      this.startHandDist = Math.max(this.handDistance(), MIN_ZOOM_HAND_DIST);
     }
   }
 
@@ -116,8 +117,8 @@ export class InteractionController {
     this.heldSlot = hand;
     this.slots.set(hand, { mode: 'grab', last: point });
     const hit = this.intersect(point);
-    this.grabOffset.copy(part.object.position);
-    if (hit) this.grabOffset.sub(model.root.worldToLocal(hit));
+    if (hit) this.grabOffset.copy(part.object.position).sub(model.root.worldToLocal(hit));
+    else this.grabOffset.set(0, 0, 0);
     this.opts.onGrab?.(part);
   }
 

@@ -165,4 +165,26 @@ describe('InteractionController', () => {
     s.c.handle({ type: 'pinchMove', hand: 'A', point: pt(0.9, 0.5) });
     expect(s.part.object.position.x).toBe(0);
   });
+
+  it('grab with no plane hit uses a zero offset (no teleport)', () => {
+    const s = setup();
+    s.part.object.position.set(0, 0, 20); // plane is behind the camera: no intersection
+    s.root.updateMatrixWorld(true);
+    s.pickPart.mockImplementation(() => s.part);
+    s.c.handle({ type: 'pinchStart', hand: 'A', point: C });
+    s.camera.position.set(0, 0, 30); // plane z=20 is now in front of the camera
+    s.camera.updateMatrixWorld();
+    s.c.handle({ type: 'pinchMove', hand: 'A', point: C });
+    expect(s.part.object.position.z).toBeCloseTo(20, 4);
+  });
+
+  it('zoom start distance is clamped so coincident hands do not collapse the camera', () => {
+    const s = setup();
+    s.c.handle({ type: 'pinchStart', hand: 'A', point: pt(0.5, 0.5) });
+    s.c.handle({ type: 'pinchStart', hand: 'B', point: pt(0.5, 0.5) });
+    s.c.handle({ type: 'pinchMove', hand: 'B', point: pt(0.52, 0.5) }); // 0.02 = clamped start
+    expect(s.camera.position.length()).toBeCloseTo(10);
+    s.c.handle({ type: 'pinchMove', hand: 'B', point: pt(0.54, 0.5) }); // 0.04 -> half
+    expect(s.camera.position.length()).toBeCloseTo(5);
+  });
 });

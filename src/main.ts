@@ -13,23 +13,29 @@ import { InteractionController } from './interaction/controller';
 import { attachMouseInput } from './interaction/mouseInput';
 import { Assembly } from './interaction/assembly';
 import { flashPart } from './scene/flash';
+import { classifyHand } from './gestures/classify';
+import { createHud } from './ui/hud';
 
-const VIDEO_WIDTH = 240;
+const ERROR_TEXTS: Record<string, string> = {
+  'camera-denied': 'Camera blocked — allow it in the browser, or use the mouse (drag, wheel, E/C)',
+  'no-camera': 'No camera found — mouse controls still work',
+};
+const ERROR_FALLBACK = 'Hand tracking unavailable — mouse controls still work';
 
-function createCameraPreview(): { video: HTMLVideoElement; draw: (f: HandFrame) => void; remove: () => void } {
+function createCameraPreview(host: HTMLElement): { video: HTMLVideoElement; draw: (f: HandFrame) => void; remove: () => void } {
   const video = document.createElement('video');
   video.muted = true;
   video.playsInline = true;
-  video.style.cssText = `position:fixed;right:8px;bottom:8px;width:${VIDEO_WIDTH}px;z-index:10;transform:scaleX(-1)`;
+  video.style.transform = 'scaleX(-1)';
   const overlay = document.createElement('canvas');
-  overlay.style.cssText = `position:fixed;right:8px;bottom:8px;width:${VIDEO_WIDTH}px;z-index:11;pointer-events:none`;
-  document.body.append(video, overlay);
+  host.append(video, overlay);
   const ctx = overlay.getContext('2d') as CanvasRenderingContext2D;
   // Landmarks are already mirrored, so the overlay canvas is not CSS-mirrored.
   const draw = (f: HandFrame) => {
-    const height = Math.round(VIDEO_WIDTH / f.aspect);
-    if (overlay.width !== VIDEO_WIDTH || overlay.height !== height) {
-      overlay.width = VIDEO_WIDTH;
+    const width = host.clientWidth || 240;
+    const height = Math.round(width / f.aspect);
+    if (overlay.width !== width || overlay.height !== height) {
+      overlay.width = width;
       overlay.height = height;
     }
     ctx.clearRect(0, 0, overlay.width, overlay.height);
@@ -49,11 +55,7 @@ async function main(): Promise<void> {
   const viewer = createViewer(document.getElementById('app') as HTMLCanvasElement);
   const models: ModelEntry[] = await (await fetch('/models.json')).json();
 
-  // Temporary model picker; replaced by the real UI in a later task.
-  const select = document.createElement('select');
-  select.style.cssText = 'position:fixed;top:8px;left:8px;z-index:10';
-  for (const m of models) select.add(new Option(m.name, m.id));
-  document.body.appendChild(select);
+  const hud = createHud(document.body);
 
   let current: LoadedModel | null = null;
   let exploder: Exploder | null = null;
@@ -77,20 +79,41 @@ async function main(): Promise<void> {
   };
   const show = async (entry: ModelEntry) => {
     const mine = ++token;
-    const next = await loadModel(`/${entry.url}`);
+    controller?.cancel();
+    controller = null;
+    exploder?.dispose();
+    exploder = null;
+    viewer.setModel(null);
+    if (current) disposeModel(current);
+    current = null;
+    hud.setProgress({ placed: 0, total: 0 });
+    hud.setLoading(0);
+    let next: LoadedModel;
+    try {
+      next = await loadModel(`/${entry.url}`, (r) => {
+        if (mine === token) hud.setLoading(r);
+      });
+    } catch (err) {
+      console.warn('model load failed', err);
+      if (mine === token) {
+        hud.setLoading(null);
+        hud.showError(`Could not load ${entry.name}`);
+      }
+      return;
+    }
     if (mine !== token) {
       disposeModel(next);
       return;
     }
-    controller?.cancel();
+    hud.setLoading(null);
+    hud.showError(null);
     viewer.setModel(next);
-    exploder?.dispose();
-    if (current) disposeModel(current);
     current = next;
     const ex = new Exploder(next, () => controller?.heldPart ?? null);
     exploder = ex;
     const assembly = new Assembly(next);
-    assembly.onChange((p) => console.debug('progress', p));
+    assembly.onChange((p) => hud.setProgress(p));
+    hud.setProgress(assembly.progress());
     ex.onChange(() => assembly.refresh());
     const viewDirLocal = (): THREE.Vector3 => {
       const v = viewer.camera.getWorldDirection(new THREE.Vector3());
@@ -111,20 +134,30 @@ async function main(): Promise<void> {
   const route = (ev: GestureEvent) => controller?.handle(ev);
   attachMouseInput(document.getElementById('app') as HTMLCanvasElement, route);
   const gestures = new GestureTracker();
-  const preview = createCameraPreview();
+  const preview = createCameraPreview(hud.previewHost);
+  let lastPinching = false;
   startHandTracker(preview.video, (frame) => {
     preview.draw(frame);
+    const hand = frame.hands[0];
+    if (hand) {
+      const c = classifyHand(hand, frame.aspect, lastPinching);
+      lastPinching = c.pinching;
+      hud.setGesture(c.pinching ? 'Pinch' : c.fist ? 'Fist' : c.openPalm ? 'Open palm' : '—');
+    } else {
+      lastPinching = false;
+      hud.setGesture('—');
+    }
     for (const ev of gestures.update(frame)) {
       route(ev);
     }
-  }).catch((err) => {
+  }).catch((err: unknown) => {
     console.warn('hand tracking unavailable', err);
     preview.remove();
+    hud.setGesture('—');
+    const key = err instanceof Error ? err.message : '';
+    hud.showError(ERROR_TEXTS[key] ?? ERROR_FALLBACK);
   });
-  select.addEventListener('change', () => {
-    const entry = models.find((m) => m.id === select.value);
-    if (entry) void show(entry);
-  });
+  hud.setModels(models, (entry) => void show(entry));
   if (models.length) void show(models[0]);
 }
 

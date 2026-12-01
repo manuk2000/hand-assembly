@@ -1,0 +1,17 @@
+.hud { position: fixed; inset: 0; pointer-events: none; font: 14px/1.4 system-ui, sans-serif; color: #eee; z-index: 5; }
+.hud > * { position: absolute; pointer-events: auto; }
+.hud-models { top: 12px; left: 12px; padding: 6px 8px; background: rgba(0, 0, 0, 0.55); border-radius: 6px; }
+.hud-models select { font: inherit; background: #222; color: #eee; border: 1px solid #555; border-radius: 4px; padding: 2px 6px; }
+.hud-progress { top: 12px; right: 12px; padding: 6px 10px; background: rgba(0, 0, 0, 0.55); border-radius: 6px; font-variant-numeric: tabular-nums; }
+.hud-gesture { bottom: 12px; left: 12px; padding: 6px 10px; background: rgba(0, 0, 0, 0.55); border-radius: 6px; min-width: 5em; }
+.hud-preview { bottom: 12px; right: 12px; width: 240px; line-height: 0; border-radius: 6px; overflow: hidden; background: #000; }
+.hud-preview:empty { display: none; }
+.hud-preview video, .hud-preview canvas { width: 100%; display: block; }
+.hud-preview canvas { position: absolute; inset: 0; pointer-events: none; }
+.hud-loading { top: 50%; left: 50%; width: 260px; height: 8px; margin: -4px 0 0 -130px; background: rgba(255, 255, 255, 0.2); border-radius: 4px; overflow: hidden; pointer-events: none; }
+.hud-loading[hidden] { display: none; }
+.hud-loading-fill { height: 100%; width: 0; background: #3cf; transition: width 0.1s linear; }
+.hud-loading.indeterminate .hud-loading-fill { width: 40%; animation: hud-slide 1s ease-in-out infinite alternate; }
+@keyframes hud-slide { from { margin-left: 0; } to { margin-left: 60%; } }
+.hud-error { top: 56px; left: 50%; transform: translateX(-50%); padding: 8px 14px; background: rgba(160, 40, 40, 0.9); border-radius: 6px; max-width: 80vw; text-align: center; pointer-events: none; }
+.hud-error[hidden] { display: none; }

@@ -20,10 +20,13 @@ export function createViewer(canvas: HTMLCanvasElement): Viewer {
   camera.position.set(0, 0, CAMERA_DISTANCE_FACTOR);
   camera.lookAt(0, 0, 0);
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x444455, 1.2));
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x444455, 2.0));
   const sun = new THREE.DirectionalLight(0xffffff, 2);
   sun.position.set(3, 5, 4);
   scene.add(sun);
+  const fill = new THREE.DirectionalLight(0xffffff, 1.2);
+  fill.position.set(-4, 2, 5);
+  scene.add(fill);
 
   const resize = () => {
     const w = window.innerWidth;
