@@ -4,6 +4,37 @@ import { disposeModel } from './scene/parts';
 import type { LoadedModel } from './scene/types';
 import { createViewer } from './scene/viewer';
 import type { ModelEntry } from './types/model';
+import { GestureTracker } from './gestures/gestureTracker';
+import { startHandTracker } from './tracking/handTracker';
+import type { HandFrame } from './tracking/types';
+
+const VIDEO_WIDTH = 240;
+
+function createCameraPreview(): { video: HTMLVideoElement; draw: (f: HandFrame) => void } {
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.style.cssText = `position:fixed;right:8px;bottom:8px;width:${VIDEO_WIDTH}px;z-index:10;transform:scaleX(-1)`;
+  const overlay = document.createElement('canvas');
+  overlay.style.cssText = `position:fixed;right:8px;bottom:8px;width:${VIDEO_WIDTH}px;z-index:11;pointer-events:none`;
+  document.body.append(video, overlay);
+  const ctx = overlay.getContext('2d') as CanvasRenderingContext2D;
+  // Landmarks are already mirrored, so the overlay canvas is not CSS-mirrored.
+  const draw = (f: HandFrame) => {
+    overlay.width = VIDEO_WIDTH;
+    overlay.height = Math.round(VIDEO_WIDTH / f.aspect);
+    ctx.clearRect(0, 0, overlay.width, overlay.height);
+    ctx.fillStyle = '#3cf';
+    for (const hand of f.hands) {
+      for (const p of hand.landmarks) {
+        ctx.beginPath();
+        ctx.arc(p.x * overlay.width, p.y * overlay.height, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  };
+  return { video, draw };
+}
 
 async function main(): Promise<void> {
   const viewer = createViewer(document.getElementById('app') as HTMLCanvasElement);
@@ -37,6 +68,16 @@ async function main(): Promise<void> {
     if (ev.key === 'e') exploder?.explode();
     if (ev.key === 'c') exploder?.collapse();
   });
+  const gestures = new GestureTracker();
+  const preview = createCameraPreview();
+  startHandTracker(preview.video, (frame) => {
+    preview.draw(frame);
+    for (const ev of gestures.update(frame)) {
+      console.debug('gesture', ev);
+      if (ev.type === 'explode') exploder?.explode();
+      if (ev.type === 'collapse') exploder?.collapse();
+    }
+  }).catch((err) => console.warn('hand tracking unavailable', err));
   select.addEventListener('change', () => {
     const entry = models.find((m) => m.id === select.value);
     if (entry) void show(entry);

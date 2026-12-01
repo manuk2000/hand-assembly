@@ -1,0 +1,9 @@
+export const PINCH_START = 0.3;
+export const PINCH_END = 0.45;
+export const PINCH_DEBOUNCE_FRAMES = 2;
+export const POSE_HOLD_MS = 600;
+export const POSE_COOLDOWN_AFTER_PINCH_MS = 1000;
+export const PALM_STILL_SPEED = 0.15;
+export const HAND_LOST_MS = 200;
+export const SLOT_MATCH_MAX = 0.2;
+export const ONE_EURO = { minCutoff: 1.0, beta: 0.02, dCutoff: 1.0 };
