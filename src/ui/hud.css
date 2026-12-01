@@ -14,6 +14,6 @@
 .hud-loading-fill { height: 100%; width: 0; background: #3cf; transition: width 0.1s linear; }
 .hud-loading.indeterminate .hud-loading-fill { width: 40%; animation: hud-slide 1s ease-in-out infinite alternate; }
 @keyframes hud-slide { from { margin-left: 0; } to { margin-left: 60%; } }
-.hud-error-load { top: 100px; }
 .hud-error { top: 56px; left: 50%; transform: translateX(-50%); padding: 8px 14px; background: rgba(160, 40, 40, 0.9); border-radius: 6px; max-width: 80vw; text-align: center; pointer-events: none; }
+.hud-error.hud-error-load { top: 100px; }
 .hud-error[hidden] { display: none; }

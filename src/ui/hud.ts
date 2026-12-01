@@ -28,7 +28,7 @@ export function createHud(root: HTMLElement): Hud {
   const previewHost = el('div', 'hud-preview', hud);
   const loading = el('div', 'hud-loading', hud);
   const fill = el('div', 'hud-loading-fill', loading);
-  const cameraError = el('div', 'hud-error hud-error-camera', hud);
+  const cameraError = el('div', 'hud-error', hud);
   const loadError = el('div', 'hud-error hud-error-load', hud);
   loading.hidden = true;
   cameraError.hidden = true;
