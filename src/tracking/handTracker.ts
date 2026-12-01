@@ -41,7 +41,8 @@ export async function startHandTracker(
     await video.play();
     try {
       landmarker = await createLandmarker('GPU');
-    } catch {
+    } catch (gpuErr) {
+      console.warn('GPU hand tracking failed, falling back to CPU', gpuErr);
       landmarker = await createLandmarker('CPU');
     }
   } catch (err) {
@@ -52,6 +53,7 @@ export async function startHandTracker(
   let running = true;
   let rafId = 0;
   let lastTime = -1;
+  let lastWarn = -Infinity;
   const loop = () => {
     if (!running) return;
     rafId = requestAnimationFrame(loop);
@@ -66,7 +68,11 @@ export async function startHandTracker(
         onFrame({ timeMs: now, aspect: video.videoWidth / video.videoHeight, hands });
       }
     } catch (err) {
-      console.warn('hand tracking frame failed', err);
+      const t = performance.now();
+      if (t - lastWarn >= 2000) {
+        lastWarn = t;
+        console.warn('hand tracking frame failed', err);
+      }
     }
   };
   rafId = requestAnimationFrame(loop);

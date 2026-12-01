@@ -6,6 +6,8 @@ export interface Hud {
   setLoading(ratio: number | null): void;
   setProgress(p: { placed: number; total: number }): void;
   setGesture(label: string): void;
+  /** One dot per visible hand, in CSS pixels of the window; empty array hides all. */
+  setCursors(list: { x: number; y: number; pinching: boolean }[]): void;
   showCameraError(text: string | null): void;
   showLoadError(text: string | null): void;
   /** Bottom-right container; the camera preview elements are appended here. */
@@ -26,6 +28,8 @@ export function createHud(root: HTMLElement): Hud {
   const progress = el('div', 'hud-progress', hud);
   const gesture = el('div', 'hud-gesture', hud);
   const previewHost = el('div', 'hud-preview', hud);
+  const cursorLayer = el('div', 'hud-cursors', hud);
+  const dots: HTMLElement[] = [];
   const loading = el('div', 'hud-loading', hud);
   const fill = el('div', 'hud-loading-fill', loading);
   const cameraError = el('div', 'hud-error', hud);
@@ -58,6 +62,16 @@ export function createHud(root: HTMLElement): Hud {
     },
     setProgress(p) {
       progress.textContent = `Placed ${p.placed} / ${p.total}`;
+    },
+    setCursors(list) {
+      while (dots.length < list.length) dots.push(el('div', 'hud-cursor', cursorLayer));
+      dots.forEach((dot, i) => {
+        const c = list[i];
+        dot.hidden = !c;
+        if (!c) return;
+        dot.style.transform = `translate(${c.x}px, ${c.y}px) translate(-50%, -50%)`;
+        dot.classList.toggle('pinching', c.pinching);
+      });
     },
     setGesture(label) {
       gesture.textContent = label;

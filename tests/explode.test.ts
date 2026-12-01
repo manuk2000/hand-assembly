@@ -173,4 +173,60 @@ describe('Exploder', () => {
     e.update(EXPLODE_MS);
     expect(cb).toHaveBeenCalledTimes(1);
   });
+
+  it('collapse brings back a part pulled off an assembled model', () => {
+    const m = makeModel();
+    const e = new Exploder(m, () => null);
+    m.parts[0].object.position.add(new THREE.Vector3(3, 0, 0));
+    m.parts[0].placed = false;
+    e.collapse();
+    expect(e.state).toBe('collapsing');
+    e.update(EXPLODE_MS);
+    expect(e.state).toBe('assembled');
+    expect(m.parts[0].object.position.distanceTo(m.parts[0].homePosition)).toBeLessThan(1e-9);
+    expect(m.parts[0].placed).toBe(true);
+  });
+
+  it('explode works after all parts were snapped back manually', () => {
+    const m = makeModel();
+    const e = new Exploder(m, () => null);
+    e.explode();
+    e.update(EXPLODE_MS);
+    for (const p of m.parts) {
+      p.object.position.copy(p.homePosition);
+      p.placed = true;
+    }
+    e.syncFromPlacement();
+    expect(e.state).toBe('assembled');
+    e.explode();
+    expect(e.state).toBe('exploding');
+  });
+
+  it('explode works after manual reassembly even without syncFromPlacement', () => {
+    const m = makeModel();
+    const e = new Exploder(m, () => null);
+    e.explode();
+    e.update(EXPLODE_MS);
+    for (const p of m.parts) {
+      p.object.position.copy(p.homePosition);
+      p.placed = true;
+    }
+    e.explode();
+    expect(e.state).toBe('exploding');
+  });
+
+  it('part grabbed during explode is not moved after release', () => {
+    const m = makeModel();
+    let held: Part | null = null;
+    const e = new Exploder(m, () => held);
+    e.explode();
+    e.update(EXPLODE_MS / 2);
+    const p = m.parts[0];
+    held = p;
+    e.update(10);
+    p.object.position.copy(p.homePosition);
+    held = null;
+    e.update(EXPLODE_MS);
+    expect(p.object.position.distanceTo(p.homePosition)).toBeLessThan(1e-9);
+  });
 });

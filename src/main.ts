@@ -14,6 +14,7 @@ import { attachMouseInput } from './interaction/mouseInput';
 import { Assembly } from './interaction/assembly';
 import { flashPart } from './scene/flash';
 import { classifyHand } from './gestures/classify';
+import { imageToNdc, ndcToPixels } from './interaction/mapping';
 import { createHud } from './ui/hud';
 
 const ERROR_TEXTS: Record<string, string> = {
@@ -112,7 +113,10 @@ async function main(): Promise<void> {
     const ex = new Exploder(next, () => controller?.heldPart ?? null);
     exploder = ex;
     const assembly = new Assembly(next);
-    assembly.onChange((p) => hud.setProgress(p));
+    assembly.onChange((p) => {
+      hud.setProgress(p);
+      ex.syncFromPlacement();
+    });
     hud.setProgress(assembly.progress());
     ex.onChange(() => assembly.refresh());
     const viewDirLocal = (): THREE.Vector3 => {
@@ -136,18 +140,20 @@ async function main(): Promise<void> {
   const gestures = new GestureTracker();
   const preview = createCameraPreview(hud.previewHost);
   preview.video.addEventListener('loadeddata', () => hud.previewHost.classList.add('live'), { once: true });
-  let lastPinching = false;
+  let lastPinching: boolean[] = [];
   startHandTracker(preview.video, (frame) => {
     preview.draw(frame);
-    const hand = frame.hands[0];
-    if (hand) {
-      const c = classifyHand(hand, frame.aspect, lastPinching);
-      lastPinching = c.pinching;
-      hud.setGesture(c.pinching ? 'Pinch' : c.fist ? 'Fist' : c.openPalm ? 'Open palm' : '—');
-    } else {
-      lastPinching = false;
-      hud.setGesture('—');
-    }
+    const canvasRect = (document.getElementById('app') as HTMLCanvasElement).getBoundingClientRect();
+    const classes = frame.hands.map((h, i) => classifyHand(h, frame.aspect, lastPinching[i] ?? false));
+    lastPinching = classes.map((c) => c.pinching);
+    hud.setCursors(
+      classes.map((c) => {
+        const px = ndcToPixels(imageToNdc(c.pinchPoint), canvasRect.width, canvasRect.height);
+        return { x: canvasRect.left + px.x, y: canvasRect.top + px.y, pinching: c.pinching };
+      }),
+    );
+    const c0 = classes[0];
+    hud.setGesture(c0 ? (c0.pinching ? 'Pinch' : c0.fist ? 'Fist' : c0.openPalm ? 'Open palm' : '—') : '—');
     for (const ev of gestures.update(frame)) {
       route(ev);
     }

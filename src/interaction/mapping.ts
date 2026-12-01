@@ -10,3 +10,7 @@ export function imageToNdc(p: Vec3): THREE.Vector2 {
   const v = clamp01((p.y - HAND_MARGIN) / span);
   return new THREE.Vector2(u * 2 - 1, -(v * 2 - 1));
 }
+
+export function ndcToPixels(ndc: { x: number; y: number }, width: number, height: number): { x: number; y: number } {
+  return { x: ((ndc.x + 1) / 2) * width, y: ((1 - ndc.y) / 2) * height };
+}

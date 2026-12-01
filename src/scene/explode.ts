@@ -35,7 +35,8 @@ export class Exploder {
   }
 
   explode(): void {
-    if (this.current !== 'assembled') return;
+    if (this.current === 'exploding' || this.current === 'collapsing') return;
+    if (this.current === 'exploded' && !this.model.parts.every((p) => p.placed)) return;
     this.begin((p) => p.homePosition.clone().add(explodeOffset(p.homeCenter, this.model.radius, 1)));
     for (const p of this.model.parts) p.placed = false;
     this.current = 'exploding';
@@ -43,7 +44,8 @@ export class Exploder {
   }
 
   collapse(): void {
-    if (this.current === 'assembled' || this.current === 'collapsing') return;
+    if (this.current === 'collapsing') return;
+    if (this.current === 'assembled' && !this.isDisplaced()) return;
     this.begin((p) => p.homePosition.clone());
     this.current = 'collapsing';
   }
@@ -53,8 +55,8 @@ export class Exploder {
     this.elapsed = Math.min(this.elapsed + dtMs, EXPLODE_MS);
     const k = easeInOutCubic(this.elapsed / EXPLODE_MS);
     const held = this.getHeld();
+    if (held) this.tracks = this.tracks.filter((t) => t.part !== held);
     for (const t of this.tracks) {
-      if (t.part === held) continue;
       t.part.object.position.lerpVectors(t.from, t.to, k);
     }
     if (this.elapsed < EXPLODE_MS) return;
@@ -67,6 +69,11 @@ export class Exploder {
     }
   }
 
+  /** Call after a part snaps home: a full manual reassembly makes the model 'assembled' again. */
+  syncFromPlacement(): void {
+    if (this.current === 'exploded' && this.model.parts.every((p) => p.placed)) this.current = 'assembled';
+  }
+
   onChange(cb: () => void): void {
     this.listeners.push(cb);
   }
@@ -74,6 +81,10 @@ export class Exploder {
   dispose(): void {
     this.listeners.length = 0;
     this.tracks = [];
+  }
+
+  private isDisplaced(): boolean {
+    return this.model.parts.some((p) => !p.placed || !p.object.position.equals(p.homePosition));
   }
 
   private begin(target: (p: Part) => THREE.Vector3): void {

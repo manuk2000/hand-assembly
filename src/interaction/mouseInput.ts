@@ -17,15 +17,15 @@ export function attachMouseInput(canvas: HTMLCanvasElement, emit: (e: GestureEve
   const down = (ev: MouseEvent) => {
     if (ev.button !== 0) return;
     dragging = true;
-    emit({ type: 'pinchStart', hand: 'A', point: toPoint(ev) });
+    emit({ type: 'pinchStart', hand: 'M', point: toPoint(ev) });
   };
   const move = (ev: MouseEvent) => {
-    if (dragging) emit({ type: 'pinchMove', hand: 'A', point: toPoint(ev) });
+    if (dragging) emit({ type: 'pinchMove', hand: 'M', point: toPoint(ev) });
   };
   const up = (ev: MouseEvent) => {
     if (!dragging || ev.button !== 0) return;
     dragging = false;
-    emit({ type: 'pinchEnd', hand: 'A', point: toPoint(ev) });
+    emit({ type: 'pinchEnd', hand: 'M', point: toPoint(ev) });
   };
   const wheel = (ev: WheelEvent) => {
     ev.preventDefault();

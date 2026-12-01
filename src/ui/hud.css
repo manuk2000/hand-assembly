@@ -17,3 +17,8 @@
 .hud-error { top: 56px; left: 50%; transform: translateX(-50%); padding: 8px 14px; background: rgba(160, 40, 40, 0.9); border-radius: 6px; max-width: 80vw; text-align: center; pointer-events: none; }
 .hud-error.hud-error-load { top: 100px; }
 .hud-error[hidden] { display: none; }
+
+.hud-cursors { inset: 0; }
+.hud-cursor { position: absolute; left: 0; top: 0; width: 14px; height: 14px; box-sizing: border-box; border: 2px solid #fff; border-radius: 50%; pointer-events: none; box-shadow: 0 0 3px rgba(0, 0, 0, 0.6); }
+.hud-cursor.pinching { background: #3c6; }
+.hud-cursor[hidden] { display: none; }

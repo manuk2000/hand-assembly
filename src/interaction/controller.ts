@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { GestureEvent, HandSlot, Vec3 } from '../tracking/types';
+import type { GestureEvent, InputSlot, Vec3 } from '../tracking/types';
 import type { Exploder } from '../scene/explode';
 import type { LoadedModel, Part } from '../scene/types';
 import { PITCH_LIMIT_DEG, ZOOM_MAX, ZOOM_MIN } from './constants';
@@ -23,9 +23,8 @@ const MIN_ZOOM_HAND_DIST = 0.02;
 const PITCH_LIMIT = THREE.MathUtils.degToRad(PITCH_LIMIT_DEG);
 
 export class InteractionController {
-  private readonly slots = new Map<HandSlot, SlotState>();
+  private readonly slots = new Map<InputSlot, SlotState>();
   private held: Part | null = null;
-  private heldSlot: HandSlot | null = null;
   private plane = new THREE.Plane();
   private grabOffset = new THREE.Vector3();
   private startCamDist = 1;
@@ -59,11 +58,10 @@ export class InteractionController {
 
   cancel(): void {
     this.held = null;
-    this.heldSlot = null;
     this.slots.clear();
   }
 
-  private pinchStart(hand: HandSlot, point: Vec3): void {
+  private pinchStart(hand: InputSlot, point: Vec3): void {
     if (this.slots.has(hand)) return;
     const part = this.opts.pickPart(imageToNdc(point));
     if (part && !this.held) {
@@ -81,7 +79,7 @@ export class InteractionController {
     }
   }
 
-  private pinchMove(hand: HandSlot, point: Vec3): void {
+  private pinchMove(hand: InputSlot, point: Vec3): void {
     const s = this.slots.get(hand);
     if (!s) return;
     const prev = s.last;
@@ -94,27 +92,25 @@ export class InteractionController {
     }
   }
 
-  private pinchEnd(hand: HandSlot): void {
+  private pinchEnd(hand: InputSlot): void {
     const s = this.slots.get(hand);
     if (!s) return;
     this.slots.delete(hand);
     if (s.mode === 'grab') {
       const part = this.held;
       this.held = null;
-      this.heldSlot = null;
       if (part) this.opts.onRelease?.(part);
     } else if (s.mode === 'zoom') {
       for (const o of this.slots.values()) if (o.mode === 'zoom') o.mode = 'rotate';
     }
   }
 
-  private beginGrab(hand: HandSlot, point: Vec3, part: Part): void {
+  private beginGrab(hand: InputSlot, point: Vec3, part: Part): void {
     const { camera, model } = this.opts;
     const worldPos = part.object.getWorldPosition(new THREE.Vector3());
     const dir = camera.getWorldDirection(new THREE.Vector3());
     this.plane.setFromNormalAndCoplanarPoint(dir, worldPos);
     this.held = part;
-    this.heldSlot = hand;
     this.slots.set(hand, { mode: 'grab', last: point });
     const hit = this.intersect(point);
     if (hit) this.grabOffset.copy(part.object.position).sub(model.root.worldToLocal(hit));
@@ -141,7 +137,8 @@ export class InteractionController {
     r.x = THREE.MathUtils.clamp(r.x + dy * Math.PI, -PITCH_LIMIT, PITCH_LIMIT);
   }
 
-  private otherSlot(hand: HandSlot): SlotState | undefined {
+  private otherSlot(hand: InputSlot): SlotState | undefined {
+    if (hand === 'M') return undefined;
     return this.slots.get(hand === 'A' ? 'B' : 'A');
   }
 

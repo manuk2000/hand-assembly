@@ -187,4 +187,24 @@ describe('InteractionController', () => {
     s.c.handle({ type: 'pinchMove', hand: 'B', point: pt(0.54, 0.5) }); // 0.04 -> half
     expect(s.camera.position.length()).toBeCloseTo(5);
   });
+
+  it('mouse drag does not move a part held by hand A', () => {
+    const s = setup();
+    s.pickPart.mockImplementation(() => s.part);
+    s.c.handle({ type: 'pinchStart', hand: 'A', point: C });
+    s.c.handle({ type: 'pinchStart', hand: 'M', point: C });
+    s.c.handle({ type: 'pinchMove', hand: 'M', point: pt(0.9, 0.5) });
+    expect(s.part.object.position.x).toBeCloseTo(0, 6);
+    s.c.handle({ type: 'pinchEnd', hand: 'M', point: pt(0.9, 0.5) });
+    expect(s.c.heldPart).toBe(s.part);
+  });
+
+  it('mouse empty pinch plus hand B empty pinch does not start zoom', () => {
+    const s = setup();
+    s.c.handle({ type: 'pinchStart', hand: 'M', point: pt(0.3, 0.5) });
+    s.c.handle({ type: 'pinchStart', hand: 'B', point: pt(0.7, 0.5) });
+    const d = s.camera.position.length();
+    s.c.handle({ type: 'pinchMove', hand: 'B', point: pt(0.9, 0.5) });
+    expect(s.camera.position.length()).toBeCloseTo(d, 6);
+  });
 });
