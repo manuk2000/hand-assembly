@@ -208,3 +208,17 @@ describe('InteractionController', () => {
     expect(s.camera.position.length()).toBeCloseTo(d, 6);
   });
 });
+
+describe('InteractionController resetView', () => {
+  it('resetView clears rotation and restores the default camera distance', () => {
+    const s = setup();
+    s.root.rotation.set(0.3, 1.2, 0);
+    s.camera.position.set(3, 1, 4);
+    s.c.handle({ type: 'resetView' });
+    expect(s.root.rotation.x).toBe(0);
+    expect(s.root.rotation.y).toBe(0);
+    expect(s.camera.position.x).toBeCloseTo(0);
+    expect(s.camera.position.y).toBeCloseTo(0);
+    expect(s.camera.position.z).toBeCloseTo(5 * 2);
+  });
+});

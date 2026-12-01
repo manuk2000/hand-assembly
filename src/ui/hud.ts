@@ -10,9 +10,20 @@ export interface Hud {
   setCursors(list: { x: number; y: number; pinching: boolean }[]): void;
   showCameraError(text: string | null): void;
   showLoadError(text: string | null): void;
+  toggleHelp(): void;
   /** Bottom-right container; the camera preview elements are appended here. */
   readonly previewHost: HTMLElement;
 }
+
+const HELP_HTML = [
+  '<b>Hands</b>',
+  'Pinch empty space + move — rotate',
+  'Pinch with both hands, spread — zoom',
+  'Pinch a part, move, release — grab / place',
+  'Open palm, hold still — explode',
+  'Fist, hold — collapse',
+  '<b>Keys</b> drag · wheel · E explode · C collapse · R reset view · H help',
+].join('<br>');
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent: HTMLElement): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -27,6 +38,8 @@ export function createHud(root: HTMLElement): Hud {
   const select = el('select', '', models);
   const progress = el('div', 'hud-progress', hud);
   const gesture = el('div', 'hud-gesture', hud);
+  const help = el('div', 'hud-help', hud);
+  help.innerHTML = HELP_HTML;
   const previewHost = el('div', 'hud-preview', hud);
   const cursorLayer = el('div', 'hud-cursors', hud);
   const dots: HTMLElement[] = [];
@@ -61,7 +74,10 @@ export function createHud(root: HTMLElement): Hud {
       fill.style.width = Number.isFinite(ratio) ? `${Math.round(Math.min(1, Math.max(0, ratio)) * 100)}%` : '';
     },
     setProgress(p) {
-      progress.textContent = `Placed ${p.placed} / ${p.total}`;
+      progress.textContent = p.total === 0 ? 'Loading…' : `Placed ${p.placed} / ${p.total}`;
+    },
+    toggleHelp() {
+      help.hidden = !help.hidden;
     },
     setCursors(list) {
       while (dots.length < list.length) dots.push(el('div', 'hud-cursor', cursorLayer));

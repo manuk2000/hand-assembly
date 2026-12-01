@@ -34,3 +34,12 @@ describe('mouseInput keys', () => {
     expect(s.emitted).toEqual([]);
   });
 });
+
+describe('mouseInput reset key', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('R emits resetView', () => {
+    const s = setup();
+    s.press({ key: 'r', target: { tagName: 'BODY' } });
+    expect(s.emitted.map((e) => e.type)).toEqual(['resetView']);
+  });
+});

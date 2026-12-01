@@ -13,9 +13,19 @@ import { InteractionController } from './interaction/controller';
 import { attachMouseInput } from './interaction/mouseInput';
 import { Assembly } from './interaction/assembly';
 import { flashPart } from './scene/flash';
-import { classifyHand } from './gestures/classify';
+import type { HandSnapshot } from './gestures/gestureTracker';
 import { imageToNdc, ndcToPixels } from './interaction/mapping';
 import { createHud } from './ui/hud';
+import { createHighlighter, HELD_COLOR, HOVER_COLOR } from './scene/highlight';
+
+function gestureLabel(h: HandSnapshot | undefined): string {
+  if (!h) return '—';
+  if (h.pinching) return 'Pinch';
+  const hold = h.holdProgress > 0 && h.holdProgress < 1 ? ` ${Math.round(h.holdProgress * 100)}%` : '';
+  if (h.fist) return `Fist${hold}`;
+  if (h.openPalm) return `Open palm${hold}`;
+  return '—';
+}
 
 const ERROR_TEXTS: Record<string, string> = {
   'camera-denied': 'Camera blocked — allow it in the browser, or use the mouse (drag, wheel, E/C)',
@@ -62,6 +72,8 @@ async function main(): Promise<void> {
   let exploder: Exploder | null = null;
   let controller: InteractionController | null = null;
   let token = 0;
+  let hoverHand: Part | null = null;
+  let hoverMouse: Part | null = null;
   const raycaster = new THREE.Raycaster();
   const pickIn = (model: LoadedModel) => (ndc: THREE.Vector2): Part | null => {
     const byObject = new Map<THREE.Object3D, Part>(model.parts.map((p) => [p.object, p]));
@@ -82,6 +94,8 @@ async function main(): Promise<void> {
     const mine = ++token;
     controller?.cancel();
     controller = null;
+    hoverHand = null;
+    hoverMouse = null;
     exploder?.dispose();
     exploder = null;
     viewer.setModel(null);
@@ -134,29 +148,55 @@ async function main(): Promise<void> {
       },
     });
   };
-  viewer.onFrame((dt) => exploder?.update(dt));
+  const highlighter = createHighlighter(viewer.scene);
+  let shown: { part: Part | null; color: number } = { part: null, color: HOVER_COLOR };
+  viewer.onFrame((dt) => {
+    exploder?.update(dt);
+    const held = controller?.heldPart ?? null;
+    const part = held ?? hoverHand ?? hoverMouse;
+    const color = held ? HELD_COLOR : HOVER_COLOR;
+    if (part !== shown.part || color !== shown.color) {
+      shown = { part, color };
+      highlighter.show(part, color);
+    }
+    highlighter.update();
+  });
   const route = (ev: GestureEvent) => controller?.handle(ev);
-  attachMouseInput(document.getElementById('app') as HTMLCanvasElement, route);
+  const canvas = document.getElementById('app') as HTMLCanvasElement;
+  attachMouseInput(canvas, route);
+  canvas.addEventListener('mousemove', (ev) => {
+    if (ev.buttons !== 0 || !current) return;
+    const r = canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -(((ev.clientY - r.top) / r.height) * 2 - 1));
+    hoverMouse = pickIn(current)(ndc);
+  });
+  canvas.addEventListener('mouseleave', () => {
+    hoverMouse = null;
+  });
+  window.addEventListener('keydown', (ev) => {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || (ev.target as HTMLElement | null)?.tagName === 'SELECT') return;
+    if (ev.key.toLowerCase() === 'h') hud.toggleHelp();
+  });
   const gestures = new GestureTracker();
   const preview = createCameraPreview(hud.previewHost);
   preview.video.addEventListener('loadeddata', () => hud.previewHost.classList.add('live'), { once: true });
-  let lastPinching: boolean[] = [];
   startHandTracker(preview.video, (frame) => {
     preview.draw(frame);
-    const canvasRect = (document.getElementById('app') as HTMLCanvasElement).getBoundingClientRect();
-    const classes = frame.hands.map((h, i) => classifyHand(h, frame.aspect, lastPinching[i] ?? false));
-    lastPinching = classes.map((c) => c.pinching);
-    hud.setCursors(
-      classes.map((c) => {
-        const px = ndcToPixels(imageToNdc(c.pinchPoint), canvasRect.width, canvasRect.height);
-        return { x: canvasRect.left + px.x, y: canvasRect.top + px.y, pinching: c.pinching };
-      }),
-    );
-    const c0 = classes[0];
-    hud.setGesture(c0 ? (c0.pinching ? 'Pinch' : c0.fist ? 'Fist' : c0.openPalm ? 'Open palm' : '—') : '—');
     for (const ev of gestures.update(frame)) {
       route(ev);
     }
+    // Cursors, label and hover all read the tracker's own state, so they always agree with the events.
+    const hands = gestures.snapshot();
+    const rect = canvas.getBoundingClientRect();
+    hud.setCursors(
+      hands.map((h) => {
+        const px = ndcToPixels(imageToNdc(h.point), rect.width, rect.height);
+        return { x: rect.left + px.x, y: rect.top + px.y, pinching: h.pinching };
+      }),
+    );
+    hud.setGesture(gestureLabel(hands[0]));
+    const aiming = hands.find((h) => !h.pinching);
+    hoverHand = aiming && current && !controller?.heldPart ? pickIn(current)(imageToNdc(aiming.point)) : null;
   }).catch((err: unknown) => {
     console.warn('hand tracking unavailable', err);
     preview.remove();

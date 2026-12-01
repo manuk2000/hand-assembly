@@ -151,3 +151,42 @@ describe('GestureTracker', () => {
     expect(types(b)).toEqual(['pinchEnd']);
   });
 });
+
+describe('GestureTracker review fixes', () => {
+  it('hand reappearing far away within the grace period keeps its slot and pinch', () => {
+    const tr = new GestureTracker();
+    const a = run(tr, 0, 33 * 4, () => [pinchHand(0.1, at(0.3))]);
+    expect(types(a.events)).toContain('pinchStart');
+    // hand lost for 100 ms, then comes back 0.4 to the right (fast motion)
+    const t = a.last + 100;
+    const ev = tr.update({ timeMs: t, aspect: 1, hands: [pinchHand(0.1, at(0.7))] });
+    expect(types(ev)).toEqual(['pinchMove']);
+    expect((ev[0] as { hand: string }).hand).toBe('A');
+    const later = run(tr, t + DT, t + 400, () => [pinchHand(0.1, at(0.7))]);
+    expect(types(later.events)).not.toContain('pinchEnd');
+  });
+
+  it('debounce does not carry over a hand absence', () => {
+    const tr = new GestureTracker();
+    run(tr, 0, 33 * 3, () => [openHand()]);
+    // one pinch frame, hand lost briefly, then one pinch frame: still needs 2 consecutive frames
+    tr.update({ timeMs: 132, aspect: 1, hands: [pinchHand(0.1)] });
+    tr.update({ timeMs: 165, aspect: 1, hands: [] });
+    expect(types(tr.update({ timeMs: 198, aspect: 1, hands: [pinchHand(0.1)] }))).toEqual([]);
+  });
+
+  it('snapshot reports visible hands with committed pinch state and hold progress', () => {
+    const tr = new GestureTracker();
+    tr.update({ timeMs: 0, aspect: 1, hands: [pinchHand(0.1, at(0.4))] });
+    expect(tr.snapshot()).toEqual([expect.objectContaining({ slot: 'A', pinching: false })]);
+    tr.update({ timeMs: 33, aspect: 1, hands: [pinchHand(0.1, at(0.4))] });
+    expect(tr.snapshot()[0].pinching).toBe(true);
+    const tr2 = new GestureTracker();
+    run(tr2, 0, 297, () => [openHand()]);
+    const s = tr2.snapshot()[0];
+    expect(s.openPalm).toBe(true);
+    expect(s.holdProgress).toBeCloseTo(297 / 600, 2);
+    tr2.update({ timeMs: 330, aspect: 1, hands: [] });
+    expect(tr2.snapshot()).toEqual([]);
+  });
+});

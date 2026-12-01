@@ -13,6 +13,16 @@ import { OneEuroFilter } from './oneEuro';
 
 const SLOTS: HandSlot[] = ['A', 'B'];
 
+export interface HandSnapshot {
+  slot: HandSlot;
+  point: Vec3;
+  pinching: boolean;
+  openPalm: boolean;
+  fist: boolean;
+  /** 0..1 progress of the current open-palm or fist hold toward POSE_HOLD_MS. */
+  holdProgress: number;
+}
+
 interface SlotState {
   filterX: OneEuroFilter;
   filterY: OneEuroFilter;
@@ -37,12 +47,27 @@ const newFilter = (): [OneEuroFilter, OneEuroFilter] => [
 export class GestureTracker {
   private readonly slots = new Map<HandSlot, SlotState>();
   private lastPinchEndMs = -Infinity;
+  private lastFrameMs = -Infinity;
   private explodeArmed = true;
   private collapseArmed = true;
+
+  /** Hands seen in the latest frame, with the same smoothed point and committed pinch state the events use. */
+  snapshot(): HandSnapshot[] {
+    const out: HandSnapshot[] = [];
+    for (const slot of SLOTS) {
+      const st = this.slots.get(slot);
+      if (!st || st.lastSeenMs !== this.lastFrameMs) continue;
+      const since = st.openSinceMs ?? st.fistSinceMs;
+      const holdProgress = since === null ? 0 : Math.min(1, (this.lastFrameMs - since) / POSE_HOLD_MS);
+      out.push({ slot, point: st.lastPoint, pinching: st.pinching, openPalm: st.openPalm, fist: st.fist, holdProgress });
+    }
+    return out;
+  }
 
   update(frame: HandFrame): GestureEvent[] {
     const events: GestureEvent[] = [];
     const { timeMs, aspect } = frame;
+    this.lastFrameMs = timeMs;
     const assignment = this.assign(frame);
 
     // Slots whose hand is absent: expire after HAND_LOST_MS, otherwise stay silent.
@@ -53,6 +78,8 @@ export class GestureTracker {
       st.fistSinceMs = null;
       st.openPalm = false;
       st.fist = false;
+      st.flipFrames = 0;
+      st.flipPoint = null;
       if (timeMs - st.lastSeenMs > HAND_LOST_MS) {
         if (st.pinching) {
           events.push({ type: 'pinchEnd', hand: slot, point: st.lastPoint });
@@ -186,7 +213,9 @@ export class GestureTracker {
     }
     frame.hands.slice(0, 2).forEach((_, hi) => {
       if (usedHands.has(hi)) return;
-      const free = SLOTS.find((s) => !this.slots.has(s) && !result.has(s));
+      // Prefer a slot whose hand was just lost (fast motion jumps farther than SLOT_MATCH_MAX), then a free one.
+      const free =
+        SLOTS.find((s) => this.slots.has(s) && !result.has(s)) ?? SLOTS.find((s) => !this.slots.has(s) && !result.has(s));
       if (free) {
         result.set(free, hi);
         usedHands.add(hi);

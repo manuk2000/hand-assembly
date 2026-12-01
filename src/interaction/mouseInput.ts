@@ -38,6 +38,7 @@ export function attachMouseInput(canvas: HTMLCanvasElement, emit: (e: GestureEve
     const k = ev.key.toLowerCase();
     if (k === 'e') emit({ type: 'explode' });
     else if (k === 'c') emit({ type: 'collapse' });
+    else if (k === 'r') emit({ type: 'resetView' });
   };
   canvas.addEventListener('mousedown', down);
   window.addEventListener('mousemove', move);

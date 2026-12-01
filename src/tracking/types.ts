@@ -14,4 +14,5 @@ export type GestureEvent =
   | { type: 'pinchStart' | 'pinchMove' | 'pinchEnd'; hand: InputSlot; point: Vec3 }
   | { type: 'explode' }
   | { type: 'collapse' }
-  | { type: 'zoomBy'; factor: number };
+  | { type: 'zoomBy'; factor: number }
+  | { type: 'resetView' };

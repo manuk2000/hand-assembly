@@ -4,6 +4,7 @@ import type { Exploder } from '../scene/explode';
 import type { LoadedModel, Part } from '../scene/types';
 import { PITCH_LIMIT_DEG, ZOOM_MAX, ZOOM_MIN } from './constants';
 import { imageToNdc } from './mapping';
+import { CAMERA_DISTANCE_FACTOR } from '../scene/constants';
 
 interface SlotState {
   mode: 'grab' | 'rotate' | 'zoom';
@@ -53,7 +54,17 @@ export class InteractionController {
       case 'zoomBy':
         if (this.held) return;
         return this.setDistance(this.camDistance() * e.factor);
+      case 'resetView':
+        return this.resetView();
     }
+  }
+
+  private resetView(): void {
+    const { camera, model } = this.opts;
+    model.root.rotation.set(0, 0, 0);
+    camera.position.set(0, 0, CAMERA_DISTANCE_FACTOR * model.radius);
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld();
   }
 
   cancel(): void {

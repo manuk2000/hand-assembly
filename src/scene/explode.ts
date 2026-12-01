@@ -60,11 +60,13 @@ export class Exploder {
       t.part.object.position.lerpVectors(t.from, t.to, k);
     }
     if (this.elapsed < EXPLODE_MS) return;
+    for (const t of this.tracks) t.part.object.position.copy(t.to);
     if (this.current === 'exploding') {
       this.current = 'exploded';
     } else {
       this.current = 'assembled';
-      for (const p of this.model.parts) p.placed = true;
+      // A part grabbed mid-collapse left its track and is not home: it stays unplaced.
+      for (const t of this.tracks) t.part.placed = true;
       this.emit();
     }
   }

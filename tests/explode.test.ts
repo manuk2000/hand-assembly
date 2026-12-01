@@ -230,3 +230,31 @@ describe('Exploder', () => {
     expect(p.object.position.distanceTo(p.homePosition)).toBeLessThan(1e-9);
   });
 });
+
+describe('Exploder review fixes', () => {
+  it('part grabbed during collapse is not marked placed at the end', () => {
+    const m = makeModel();
+    let held: Part | null = null;
+    const e = new Exploder(m, () => held);
+    e.explode();
+    e.update(EXPLODE_MS);
+    e.collapse();
+    e.update(EXPLODE_MS / 2);
+    held = m.parts[0];
+    e.update(EXPLODE_MS / 2);
+    expect(e.state).toBe('assembled');
+    expect(m.parts[0].placed).toBe(false);
+    expect(m.parts[1].placed).toBe(true);
+  });
+
+  it('collapse ends with parts exactly at home', () => {
+    const m = makeModel();
+    const e = new Exploder(m, () => null);
+    e.explode();
+    e.update(EXPLODE_MS);
+    e.collapse();
+    e.update(EXPLODE_MS / 3);
+    e.update(EXPLODE_MS);
+    for (const p of m.parts) expect(p.object.position.equals(p.homePosition)).toBe(true);
+  });
+});
