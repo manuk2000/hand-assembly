@@ -119,4 +119,58 @@ describe('Exploder', () => {
     e.update(EXPLODE_MS);
     expect(cb).toHaveBeenCalledTimes(2);
   });
+  it('collapse during explode starts from current positions and ends assembled', () => {
+    const m = makeModel();
+    const e = new Exploder(m, () => null);
+    e.explode();
+    e.update(EXPLODE_MS / 2);
+    const mid = m.parts.map((p) => p.object.position.clone());
+    e.collapse();
+    expect(e.state).toBe('collapsing');
+    e.update(1);
+    m.parts.forEach((p, i) => {
+      expect(p.object.position.distanceTo(mid[i])).toBeLessThan(1e-3);
+    });
+    e.update(EXPLODE_MS);
+    expect(e.state).toBe('assembled');
+    for (const part of m.parts) {
+      expect(part.object.position.distanceTo(part.homePosition)).toBeLessThan(1e-9);
+      expect(part.placed).toBe(true);
+    }
+  });
+
+  it('explode during collapse is a no-op', () => {
+    const m = makeModel();
+    const e = new Exploder(m, () => null);
+    const cb = vi.fn();
+    e.explode();
+    e.update(EXPLODE_MS);
+    e.collapse();
+    e.update(EXPLODE_MS / 2);
+    e.onChange(cb);
+    const snap = m.parts.map((p) => p.object.position.clone());
+    e.explode();
+    expect(e.state).toBe('collapsing');
+    expect(cb).not.toHaveBeenCalled();
+    expect(m.parts.every((p, i) => p.object.position.equals(snap[i]))).toBe(true);
+    e.update(EXPLODE_MS);
+    expect(e.state).toBe('assembled');
+  });
+
+  it('dispose stops onChange and update writes', () => {
+    const m = makeModel();
+    const e = new Exploder(m, () => null);
+    const cb = vi.fn();
+    e.onChange(cb);
+    e.explode();
+    expect(cb).toHaveBeenCalledTimes(1);
+    e.update(EXPLODE_MS / 2);
+    e.dispose();
+    const snap = m.parts.map((p) => p.object.position.clone());
+    e.update(EXPLODE_MS);
+    expect(m.parts.every((p, i) => p.object.position.equals(snap[i]))).toBe(true);
+    e.collapse();
+    e.update(EXPLODE_MS);
+    expect(cb).toHaveBeenCalledTimes(1);
+  });
 });
