@@ -181,6 +181,9 @@ async function main(): Promise<void> {
   const gestures = new GestureTracker();
   const preview = createCameraPreview(hud.previewHost);
   preview.video.addEventListener('loadeddata', () => hud.previewHost.classList.add('live'), { once: true });
+  // Without these, a pending permission prompt or a slow model download looks like "hands don't work".
+  hud.showCameraStatus('Waiting for camera — click Allow (camera icon in the address bar), then use your hands');
+  preview.video.addEventListener('playing', () => hud.showCameraStatus('Starting hand tracking…'), { once: true });
   startHandTracker(preview.video, (frame) => {
     preview.draw(frame);
     for (const ev of gestures.update(frame)) {
@@ -198,7 +201,7 @@ async function main(): Promise<void> {
     hud.setGesture(gestureLabel(hands[0]));
     const aiming = hands.find((h) => !h.pinching);
     hoverHand = aiming && current && !controller?.heldPart ? pickIn(current)(imageToNdc(aiming.point)) : null;
-  }).catch((err: unknown) => {
+  }).then(() => hud.showCameraStatus(null), (err: unknown) => {
     console.warn('hand tracking unavailable', err);
     preview.remove();
     hud.previewHost.classList.remove('live');

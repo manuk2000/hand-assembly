@@ -26,3 +26,4 @@
 .hud-help { bottom: 52px; left: 12px; padding: 8px 10px; background: rgba(0, 0, 0, 0.55); border-radius: 6px; font-size: 12px; line-height: 1.6; color: #ccc; }
 .hud-help b { color: #fff; font-weight: 600; }
 .hud-help[hidden] { display: none; }
+.hud-error.info { background: rgba(30, 90, 170, 0.92); }

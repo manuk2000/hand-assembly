@@ -9,6 +9,8 @@ export interface Hud {
   /** One dot per visible hand, in CSS pixels of the window; empty array hides all. */
   setCursors(list: { x: number; y: number; pinching: boolean }[]): void;
   showCameraError(text: string | null): void;
+  /** Neutral (blue) camera status, e.g. while waiting for permission; null hides it. */
+  showCameraStatus(text: string | null): void;
   showLoadError(text: string | null): void;
   toggleHelp(): void;
   /** Bottom-right container; the camera preview elements are appended here. */
@@ -93,6 +95,12 @@ export function createHud(root: HTMLElement): Hud {
       gesture.textContent = label;
     },
     showCameraError(text) {
+      cameraError.classList.remove('info');
+      cameraError.textContent = text ?? '';
+      cameraError.hidden = text === null;
+    },
+    showCameraStatus(text) {
+      cameraError.classList.add('info');
       cameraError.textContent = text ?? '';
       cameraError.hidden = text === null;
     },
