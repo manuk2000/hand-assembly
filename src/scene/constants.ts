@@ -1,0 +1,1 @@
+export const CAMERA_DISTANCE_FACTOR = 4;
