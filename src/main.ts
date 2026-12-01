@@ -6,7 +6,11 @@ import { createViewer } from './scene/viewer';
 import type { ModelEntry } from './types/model';
 import { GestureTracker } from './gestures/gestureTracker';
 import { startHandTracker } from './tracking/handTracker';
-import type { HandFrame } from './tracking/types';
+import type { GestureEvent, HandFrame } from './tracking/types';
+import * as THREE from 'three';
+import type { Part } from './scene/types';
+import { InteractionController } from './interaction/controller';
+import { attachMouseInput } from './interaction/mouseInput';
 
 const VIDEO_WIDTH = 240;
 
@@ -51,7 +55,24 @@ async function main(): Promise<void> {
 
   let current: LoadedModel | null = null;
   let exploder: Exploder | null = null;
+  let controller: InteractionController | null = null;
   let token = 0;
+  const raycaster = new THREE.Raycaster();
+  const pickIn = (model: LoadedModel) => (ndc: THREE.Vector2): Part | null => {
+    const byObject = new Map<THREE.Object3D, Part>(model.parts.map((p) => [p.object, p]));
+    raycaster.setFromCamera(ndc, viewer.camera);
+    const hits = raycaster.intersectObjects(
+      model.parts.map((p) => p.object),
+      true,
+    );
+    for (const h of hits) {
+      let o: THREE.Object3D | null = h.object;
+      while (o && o.parent !== model.root) o = o.parent;
+      const part = o ? byObject.get(o) : undefined;
+      if (part) return part;
+    }
+    return null;
+  };
   const show = async (entry: ModelEntry) => {
     const mine = ++token;
     const next = await loadModel(`/${entry.url}`);
@@ -59,26 +80,29 @@ async function main(): Promise<void> {
       disposeModel(next);
       return;
     }
+    controller?.cancel();
     viewer.setModel(next);
     exploder?.dispose();
     if (current) disposeModel(current);
     current = next;
-    exploder = new Exploder(next, () => null);
+    const ex = new Exploder(next, () => controller?.heldPart ?? null);
+    exploder = ex;
+    controller = new InteractionController({
+      camera: viewer.camera,
+      model: next,
+      exploder: ex,
+      pickPart: pickIn(next),
+    });
   };
-  // Temporary E/C keys; replaced by gestures in a later task.
   viewer.onFrame((dt) => exploder?.update(dt));
-  window.addEventListener('keydown', (ev) => {
-    if (ev.key === 'e') exploder?.explode();
-    if (ev.key === 'c') exploder?.collapse();
-  });
+  const route = (ev: GestureEvent) => controller?.handle(ev);
+  attachMouseInput(document.getElementById('app') as HTMLCanvasElement, route);
   const gestures = new GestureTracker();
   const preview = createCameraPreview();
   startHandTracker(preview.video, (frame) => {
     preview.draw(frame);
     for (const ev of gestures.update(frame)) {
-      console.debug('gesture', ev);
-      if (ev.type === 'explode') exploder?.explode();
-      if (ev.type === 'collapse') exploder?.collapse();
+      route(ev);
     }
   }).catch((err) => {
     console.warn('hand tracking unavailable', err);
