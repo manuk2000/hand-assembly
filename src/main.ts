@@ -10,7 +10,7 @@ import type { HandFrame } from './tracking/types';
 
 const VIDEO_WIDTH = 240;
 
-function createCameraPreview(): { video: HTMLVideoElement; draw: (f: HandFrame) => void } {
+function createCameraPreview(): { video: HTMLVideoElement; draw: (f: HandFrame) => void; remove: () => void } {
   const video = document.createElement('video');
   video.muted = true;
   video.playsInline = true;
@@ -21,8 +21,11 @@ function createCameraPreview(): { video: HTMLVideoElement; draw: (f: HandFrame) 
   const ctx = overlay.getContext('2d') as CanvasRenderingContext2D;
   // Landmarks are already mirrored, so the overlay canvas is not CSS-mirrored.
   const draw = (f: HandFrame) => {
-    overlay.width = VIDEO_WIDTH;
-    overlay.height = Math.round(VIDEO_WIDTH / f.aspect);
+    const height = Math.round(VIDEO_WIDTH / f.aspect);
+    if (overlay.width !== VIDEO_WIDTH || overlay.height !== height) {
+      overlay.width = VIDEO_WIDTH;
+      overlay.height = height;
+    }
     ctx.clearRect(0, 0, overlay.width, overlay.height);
     ctx.fillStyle = '#3cf';
     for (const hand of f.hands) {
@@ -33,7 +36,7 @@ function createCameraPreview(): { video: HTMLVideoElement; draw: (f: HandFrame) 
       }
     }
   };
-  return { video, draw };
+  return { video, draw, remove: () => { video.remove(); overlay.remove(); } };
 }
 
 async function main(): Promise<void> {
@@ -77,7 +80,10 @@ async function main(): Promise<void> {
       if (ev.type === 'explode') exploder?.explode();
       if (ev.type === 'collapse') exploder?.collapse();
     }
-  }).catch((err) => console.warn('hand tracking unavailable', err));
+  }).catch((err) => {
+    console.warn('hand tracking unavailable', err);
+    preview.remove();
+  });
   select.addEventListener('change', () => {
     const entry = models.find((m) => m.id === select.value);
     if (entry) void show(entry);

@@ -30,14 +30,23 @@ export async function startHandTracker(
   onFrame: (f: HandFrame) => void,
 ): Promise<{ stop(): void }> {
   const stream = await openCamera();
-  video.srcObject = stream;
-  await video.play();
+  const releaseCamera = () => {
+    stream.getTracks().forEach((t) => t.stop());
+    video.srcObject = null;
+  };
 
   let landmarker: HandLandmarker;
   try {
-    landmarker = await createLandmarker('GPU');
-  } catch {
-    landmarker = await createLandmarker('CPU');
+    video.srcObject = stream;
+    await video.play();
+    try {
+      landmarker = await createLandmarker('GPU');
+    } catch {
+      landmarker = await createLandmarker('CPU');
+    }
+  } catch (err) {
+    releaseCamera();
+    throw err;
   }
 
   let running = true;
@@ -45,25 +54,29 @@ export async function startHandTracker(
   let lastTime = -1;
   const loop = () => {
     if (!running) return;
-    if (video.videoWidth > 0 && video.currentTime !== lastTime) {
-      lastTime = video.currentTime;
-      const now = performance.now();
-      const result = landmarker.detectForVideo(video, now);
-      const hands: RawHand[] = result.landmarks.map((lm) => ({
-        landmarks: lm.map((p) => ({ x: 1 - p.x, y: p.y, z: p.z })),
-      }));
-      onFrame({ timeMs: now, aspect: video.videoWidth / video.videoHeight, hands });
-    }
     rafId = requestAnimationFrame(loop);
+    try {
+      if (video.videoWidth > 0 && video.currentTime !== lastTime) {
+        lastTime = video.currentTime;
+        const now = performance.now();
+        const result = landmarker.detectForVideo(video, now);
+        const hands: RawHand[] = result.landmarks.map((lm) => ({
+          landmarks: lm.map((p) => ({ x: 1 - p.x, y: p.y, z: p.z })),
+        }));
+        onFrame({ timeMs: now, aspect: video.videoWidth / video.videoHeight, hands });
+      }
+    } catch (err) {
+      console.warn('hand tracking frame failed', err);
+    }
   };
   rafId = requestAnimationFrame(loop);
 
   return {
     stop() {
+      if (!running) return;
       running = false;
       cancelAnimationFrame(rafId);
-      stream.getTracks().forEach((t) => t.stop());
-      video.srcObject = null;
+      releaseCamera();
       landmarker.close();
     },
   };
