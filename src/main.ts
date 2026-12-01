@@ -1,4 +1,5 @@
 import { loadModel } from './scene/modelLoader';
+import { Exploder } from './scene/explode';
 import { disposeModel } from './scene/parts';
 import type { LoadedModel } from './scene/types';
 import { createViewer } from './scene/viewer';
@@ -15,6 +16,7 @@ async function main(): Promise<void> {
   document.body.appendChild(select);
 
   let current: LoadedModel | null = null;
+  let exploder: Exploder | null = null;
   let token = 0;
   const show = async (entry: ModelEntry) => {
     const mine = ++token;
@@ -24,9 +26,17 @@ async function main(): Promise<void> {
       return;
     }
     viewer.setModel(next);
+    exploder?.dispose();
     if (current) disposeModel(current);
     current = next;
+    exploder = new Exploder(next, () => null);
   };
+  // Temporary E/C keys; replaced by gestures in a later task.
+  viewer.onFrame((dt) => exploder?.update(dt));
+  window.addEventListener('keydown', (ev) => {
+    if (ev.key === 'e') exploder?.explode();
+    if (ev.key === 'c') exploder?.collapse();
+  });
   select.addEventListener('change', () => {
     const entry = models.find((m) => m.id === select.value);
     if (entry) void show(entry);
