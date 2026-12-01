@@ -11,6 +11,8 @@ import * as THREE from 'three';
 import type { Part } from './scene/types';
 import { InteractionController } from './interaction/controller';
 import { attachMouseInput } from './interaction/mouseInput';
+import { Assembly } from './interaction/assembly';
+import { flashPart } from './scene/flash';
 
 const VIDEO_WIDTH = 240;
 
@@ -87,11 +89,22 @@ async function main(): Promise<void> {
     current = next;
     const ex = new Exploder(next, () => controller?.heldPart ?? null);
     exploder = ex;
+    const assembly = new Assembly(next);
+    assembly.onChange((p) => console.debug('progress', p));
+    ex.onChange(() => assembly.refresh());
+    const viewDirLocal = (): THREE.Vector3 => {
+      const v = viewer.camera.getWorldDirection(new THREE.Vector3());
+      return v.applyQuaternion(next.root.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize();
+    };
     controller = new InteractionController({
       camera: viewer.camera,
       model: next,
       exploder: ex,
       pickPart: pickIn(next),
+      onGrab: (part) => assembly.unplace(part),
+      onRelease: (part) => {
+        if (assembly.trySnap(part, viewDirLocal())) flashPart(part, viewer);
+      },
     });
   };
   viewer.onFrame((dt) => exploder?.update(dt));
